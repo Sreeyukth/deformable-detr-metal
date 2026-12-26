@@ -1,0 +1,12 @@
+[general]
+name = "deformable-detr-metal"
+version = 1
+edition = 6
+license = "Apache-2.0"
+backends = ["metal"]
+
+[general.hub]
+repo-id = "Sreeyukth/deformable-detr-metal"
+
+[torch-noarch]
+pyext = ["py", "metal"]
