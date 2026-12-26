@@ -62,11 +62,19 @@ Median times on an M2 with an 8-core GPU and 16 GB of memory, PyTorch 2.16, floa
 | Model | Original | With this kernel | Speedup |
 |---|---|---|---|
 | Deformable DETR (`SenseTime/deformable-detr`) | 588 ms | 318 ms | 1.85x |
-| Grounding DINO tiny | 904 ms | 620 ms | 1.46x |
+| Grounding DINO tiny (`IDEA-Research/grounding-dino-tiny`) | 904 ms | 620 ms | 1.46x |
+| MM Grounding DINO tiny (`openmmlab-community/mm_grounding_dino_tiny_o365v1_goldg_v3det`) | 941 ms | 656 ms | 1.44x |
+| OmDet-Turbo (`omlab/omdet-turbo-swin-tiny-hf`) | 167 ms | 153 ms | 1.09x |
 | RT-DETR R18 (`PekingU/rtdetr_r18vd`) | 50.1 ms | 47.4 ms | 1.06x |
+| PP-DocLayoutV2 (`PaddlePaddle/PP-DocLayoutV2_safetensors`) | 154 ms | 149 ms | 1.03x |
+| PP-DocLayoutV4 (`PaddlePaddle/PP-DocLayoutV4_safetensors`) | 142 ms | 138 ms | 1.03x |
+| PP-DocLayoutV3 (`PaddlePaddle/PP-DocLayoutV3_safetensors`) | 183 ms | 180 ms | 1.02x |
+| LW-DETR small (`AnnaZhang/lwdetr_small_60e_coco`) | 35.2 ms | 34.5 ms | 1.02x |
+| RF-DETR base (`Roboflow/rf-detr-base`) | 70.7 ms | 70.6 ms | 1.00x |
 
-How much a model gains depends on how much of its time goes into deformable attention. RT-DETR uses it in only
-three small layers.
+The kernel is worth using for the first three. They run deformable attention in the encoder, over every position
+in the image. The other seven use it only in the decoder, on 300 to 900 queries, so there is little time to
+save.
 
 The operation alone, on inputs captured from Grounding DINO:
 
@@ -80,13 +88,16 @@ Other chips have not been measured.
 
 ## Accuracy
 
-In float32, outputs match a float64 CPU reference to within 1e-4, including sampling points outside the image. On
-six COCO photos, all three models above returned the same labelled boxes with and without the kernel. The largest
-differences, both in Grounding DINO, were 0.02 pixels and 0.0005 in score.
+In float32, outputs match a float64 CPU reference to within 1e-4, including sampling points outside the image.
+This was checked on 8,000 random inputs of varying shape, float16 ones included (those match to within 1e-3).
+
+In float32, all ten models above returned the same labelled boxes with and without the kernel, on six COCO photos
+or, for PP-DocLayout, six pages of research papers. The largest differences, both in Grounding DINO, were 0.02
+pixels and 0.0005 in score.
 
 In float16 and under autocast, detections close to the score threshold can differ from the original's because of
-rounding. Measured against the float32 model, Grounding DINO's encoder output was as accurate with the kernel as
-without it.
+rounding. Against their float32 results, the float16 detections of LW-DETR, MM Grounding DINO and the three
+PP-DocLayout models were about as accurate with the kernel as without it.
 
 ## Limits
 
@@ -95,7 +106,7 @@ without it.
 - float16 and bfloat16 inputs are computed in float32 and converted back, because half precision cannot
   place sampling points accurately. Under autocast the output is float32, like the original layer.
 - The shader is compiled the first time it runs in each process.
-- Tested with PyTorch 2.10 and 2.16.
+- Tested on one Mac (M2), with PyTorch 2.10 and 2.16.
 
 ## Related work
 
